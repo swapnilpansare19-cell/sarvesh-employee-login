@@ -7,28 +7,38 @@
 <div class="panel"><div class="label">Authenticated email</div><div class="value" id="email">Checking…</div><div class="label">Authenticated UID</div><div class="value" id="uid">—</div><div class="label">Session</div><div class="value" id="session">Checking…</div></div>
 <div class="panel"><strong>Expected own Company A access</strong><div class="label">Company A own membership rows</div><div class="value" id="own">Not checked</div></div>
 <div class="panel"><strong>Cross-company access attempt (Company B)</strong><div class="label">Company B membership rows</div><div class="value" id="aMembership">Not checked</div><div class="label">Company B profile rows</div><div class="value" id="aProfile">Not checked</div><div class="label">Company B role rows</div><div class="value" id="aRoles">Not checked</div></div>
-<button id="run" type="button">Read-only RLS तपासणी करा / Run check</button><div id="status" role="status" aria-live="polite"></div>
+<pre id="results" class="panel" style="white-space:pre-wrap;line-height:1.6">Waiting for checks…</pre><button id="run" type="button">Read-only RLS तपासणी करा / Run check</button><div id="status" role="status" aria-live="polite"></div>
 <p class="note"><strong>Safety:</strong> फक्त authenticated browser session मधून SELECT queries. कोणताही RPC, INSERT, UPDATE किंवा DELETE नाही. Page login/logout करत नाही. Company A चे वैयक्तिक तपशील दाखवत नाही; फक्त row counts दाखवते. ही चाचणी Phone 1 वर Company A account ने उघडा.</p>
 </main><script type="module">
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
-const URL="https://sicctlobxuswekeiqjqi.supabase.co";
-const KEY="sb_publishable_PiPIwqS8woA4WVPHrNLhBQ_mtlopr6B";
-const B_UID="b7b51af0-a2c2-4e99-95c1-60722756e792";
-const B_EMAIL="swapnilpansare19@gmail.com";
-const A_UID="d37ed34c-7707-4682-8478-5c92cd89b279";
-const A_COMPANY="07b11236-7c70-4743-9baa-179c11d606e1";
-const B_COMPANY="b57acf95-fe8b-459f-97cc-6a02d7ff6965";
+const URL="https://sicctlobxuswekeiqjqi.supabase.co", KEY="sb_publishable_PiPIwqS8woA4WVPHrNLhBQ_mtlopr6B";
+const UID="b7b51af0-a2c2-4e99-95c1-60722756e792", EMAIL="swapnilpansare19@gmail.com", OWN="b57acf95-fe8b-459f-97cc-6a02d7ff6965", FOREIGN="07b11236-7c70-4743-9baa-179c11d606e1";
 const supabase=createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-const $=id=>document.getElementById(id);function show(t,c="info"){$("status").className=c;$("status").textContent=t}
-async function run(){const b=$("run");b.disabled=true;show("Authenticated session आणि RLS SELECT तपासत आहे…");try{
- const {data:{session},error:se}=await supabase.auth.getSession();if(se)throw se;const u=session?.user;if(!u)throw new Error("Active session नाही. आधी Phone 2 वर Company A login करा.");
- $("email").textContent=u.email||"Unavailable";$("uid").textContent=u.id;const match=u.id===B_UID&&(u.email||"").toLowerCase()===B_EMAIL;if(!match){$("session").textContent="Unexpected account — stopped";throw new Error("ही चाचणी Company A च्या अपेक्षित Phone 1 account साठी आहे. योग्य account नाही; queries थांबवल्या.");}$("session").textContent="Company A identity verified";
- const own=await supabase.from("company_memberships").select("id",{count:"exact",head:true}).eq("user_id",u.id).eq("company_id",B_COMPANY);if(own.error)throw new Error("Own Company B membership SELECT: "+own.error.message);$("own").textContent=String(own.count??0);
- const am=await supabase.from("company_memberships").select("id",{count:"exact",head:true}).eq("company_id",A_COMPANY);if(am.error)throw new Error("Company A membership SELECT: "+am.error.message);$("aMembership").textContent=String(am.count??0);
- const ap=await supabase.from("profiles").select("user_id",{count:"exact",head:true}).eq("user_id",A_UID);if(ap.error)throw new Error("Company A profile SELECT: "+ap.error.message);$("aProfile").textContent=String(ap.count??0);
- const ar=await supabase.from("user_roles").select("id",{count:"exact",head:true}).eq("user_id",A_UID);if(ar.error)throw new Error("Company A roles SELECT: "+ar.error.message);$("aRoles").textContent=String(ar.count??0);
- const pass=(own.count??0)>=1&&(am.count??0)===0&&(ap.count??0)===0&&(ar.count??0)===0;
- show(pass?"PASS — Phone 1 च्या वास्तविक authenticated session मधून Company A ची स्वतःची membership दिसते आणि Company B membership/profile/roles चे rows दिसत नाहीत. ही SELECT-only तपासणी होती.":"RESULT NEEDS REVIEW — counts अपेक्षेप्रमाणे नाहीत. Screenshot आणि result नोंदवा; कोणताही बदल केलेला नाही.",pass?"success":"error");
- }catch(e){show("RLS diagnostic failed:\n"+(e?.message||String(e))+"\nNo database changes were attempted.","error");}finally{b.disabled=false}}
+const $=id=>document.getElementById(id);
+function show(t,c="info"){$("status").className=c;$("status").textContent=t}
+async function check(label,q,expect){const {count,error}=await q;return error?{label,error:error.message}:{label,count:count??0,pass:expect(count??0)}}
+async function run(){
+ const b=$("run");b.disabled=true;show("Authenticated session आणि उर्वरित tables ची SELECT-only तपासणी…");
+ try{
+  const {data:{session},error}=await supabase.auth.getSession();if(error)throw error;
+  const u=session?.user;if(!u)throw new Error("Active session नाही.");
+  $("email").textContent=u.email||"Unavailable";$("uid").textContent=u.id;
+  if(u.id!==UID||(u.email||"").toLowerCase()!==EMAIL){$("session").textContent="Unexpected account — stopped";throw new Error("Expected Company A account नाही. Queries थांबवल्या.");}
+  $("session").textContent="Company A identity verified";
+  const r=await Promise.all([
+   check("companies — own company",supabase.from("companies").select("id",{count:"exact",head:true}).eq("id",OWN),n=>n>=1),
+   check("companies — foreign company blocked",supabase.from("companies").select("id",{count:"exact",head:true}).eq("id",FOREIGN),n=>n===0),
+   check("employee_requests — foreign company blocked",supabase.from("employee_requests").select("id",{count:"exact",head:true}).eq("company_id",FOREIGN),n=>n===0),
+   check("admin_activity_events — foreign company blocked",supabase.from("admin_activity_events").select("id",{count:"exact",head:true}).eq("company_id",FOREIGN),n=>n===0),
+   check("employee_account_lifecycle_events — foreign company blocked",supabase.from("employee_account_lifecycle_events").select("id",{count:"exact",head:true}).eq("company_id",FOREIGN),n=>n===0),
+   check("credential_reset_events — foreign company blocked",supabase.from("credential_reset_events").select("id",{count:"exact",head:true}).eq("company_id",FOREIGN),n=>n===0),
+   check("roles — shared authenticated catalog",supabase.from("roles").select("id",{count:"exact",head:true}),n=>n>=1)
+  ]);
+  $("results").textContent=r.map(x=>x.error?"ERROR · "+x.label+": "+x.error:(x.pass?"PASS":"REVIEW")+" · "+x.label+": "+x.count).join("\n");
+  const pass=r.every(x=>!x.error&&x.pass);
+  show((pass?"PASS — ":"REVIEW — ")+"Company A: six tables checked (companies includes own + foreign checks), plus shared roles control. Read-only; no changes.","+(pass?"success":"error")+");
+ }catch(e){$("results").textContent="Stopped safely.";show("Diagnostic failed: "+(e?.message||String(e))+". No database changes attempted.","error");}
+ finally{b.disabled=false}
+}
 $("run").addEventListener("click",run);run();
 </script></body></html>
