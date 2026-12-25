@@ -32,7 +32,7 @@ async function run(){
    check("admin_activity_events — foreign company blocked",supabase.from("admin_activity_events").select("id",{count:"exact",head:true}).eq("company_id",FOREIGN),n=>n===0),
    check("employee_account_lifecycle_events — foreign company blocked",supabase.from("employee_account_lifecycle_events").select("id",{count:"exact",head:true}).eq("company_id",FOREIGN),n=>n===0),
    check("credential_reset_events — foreign company blocked",supabase.from("credential_reset_events").select("id",{count:"exact",head:true}).eq("company_id",FOREIGN),n=>n===0),
-   check("roles — shared authenticated catalog",supabase.from("roles").select("id",{count:"exact",head:true}),n=>n>=1)
+   check("roles — shared authenticated catalog",supabase.from("roles").select("code",{count:"exact",head:true}),n=>n>=1)
   ]);
   $("results").textContent=r.map(x=>x.error?"ERROR · "+x.label+": "+x.error:(x.pass?"PASS":"REVIEW")+" · "+x.label+": "+x.count).join("\n");
   const pass=r.every(x=>!x.error&&x.pass);
