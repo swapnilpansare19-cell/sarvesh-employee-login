@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="mr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>SARVESH | Profile Initialization Diagnostic</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Noto Sans Devanagari",sans-serif;color:#172033}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#f2f5fa;padding:22px;display:grid;place-items:center}
+main{width:100%;max-width:560px;background:#fff;border:1px solid #e2e8f0;border-radius:20px;padding:26px;box-shadow:0 14px 40px rgba(20,35,60,.08)}
+h1{font-size:24px;margin:0 0 8px}.sub{color:#64748b;line-height:1.5;margin:0 0 20px}
+.panel{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin:14px 0;overflow-wrap:anywhere}
+.label{font-size:13px;color:#64748b;margin:10px 0 4px}.value{font-weight:650}
+button{width:100%;border:0;border-radius:11px;padding:15px;margin-top:12px;background:#123b66;color:white;font-size:16px;font-weight:700}
+button:disabled{opacity:.55}
+#status{display:none;white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;border-radius:11px;margin-top:16px;line-height:1.55}
+.info{display:block!important;background:#eff6ff;color:#1e40af}.error{display:block!important;background:#fef2f2;color:#991b1b}.success{display:block!important;background:#ecfdf5;color:#065f46}
+.note{font-size:13px;color:#64748b;line-height:1.6;margin-top:18px}
+</style>
+</head>
+<body>
+<main>
+<h1>SARVESH Solar Industries</h1>
+<p class="sub">Employee Profile Initialization · सुरक्षित RPC Diagnostic</p>
+<div class="panel">
+  <div class="label">Authenticated email</div><div class="value" id="email">Session तपासत आहे…</div>
+  <div class="label">Authenticated UID</div><div class="value" id="uid">—</div>
+  <div class="label">Session status</div><div class="value" id="sessionStatus">Checking…</div>
+</div>
+<div class="panel">
+  <strong>ही चाचणी काय करेल?</strong>
+  <p>सध्याच्या login session मधून <code>initialize_employee_profile</code> RPC एकदाच call करेल. Profile नसल्यास pending profile तयार होऊ शकतो. आधीपासून profile असल्यास function duplicate तयार करणार नाही.</p>
+  <p><strong>ही चाचणी membership किंवा role तयार करत नाही.</strong></p>
+</div>
+<button id="run" disabled>Profile Initialization RPC चालवा</button>
+<div id="status" role="status" aria-live="polite"></div>
+<p class="note">ही page login/logout करत नाही आणि password किंवा access/refresh token दाखवत नाही. फक्त त्याच Employee Login domain वरील सध्याची Supabase session वापरते. अपेक्षित account नसल्यास RPC चालवू नका.</p>
+</main>
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+const SUPABASE_URL = "https://sicctlobxuswekeiqjqi.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_PiPIwqS8woA4WVPHrNLhBQ_mtlopr6B";
+const EXPECTED_UID = "b7b51af0-a2c7-4e99-95c1-60722756e792";
+const EXPECTED_EMAIL = "swapnilpansare19@gmail.com";
+const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
+});
+const $ = id => document.getElementById(id);
+function show(message,type="info"){ $("status").className=type; $("status").textContent=message; }
+let currentUser = null;
+try {
+  const {data:{session},error} = await supabase.auth.getSession();
+  if(error) throw error;
+  currentUser = session?.user || null;
+  if(!currentUser) {
+    $("email").textContent="No active session";
+    $("sessionStatus").textContent="Not authenticated";
+    show("या browser मध्ये active session सापडली नाही. Employee Login त्याच domain वर उघडून पुन्हा प्रयत्न करा.","error");
+  } else {
+    $("email").textContent=currentUser.email || "(email unavailable)";
+    $("uid").textContent=currentUser.id;
+    const match = currentUser.id===EXPECTED_UID && (currentUser.email||"").toLowerCase()===EXPECTED_EMAIL;
+    $("sessionStatus").textContent=match?"Expected Company A session verified":"Unexpected account — RPC disabled";
+    if(match) {
+      $("run").disabled=false;
+      show("योग्य Phone 1 session सापडली. RPC चालवण्यासाठी खालील बटण दाबा.","success");
+    } else {
+      show("सुरक्षेसाठी RPC चालवलेली नाही. अपेक्षित email आणि UID शी session जुळत नाही.","error");
+    }
+  }
+} catch(e) {
+  show("Session तपासणी अयशस्वी: "+(e?.message||"Unknown error"),"error");
+}
+$("run").addEventListener("click",async()=>{
+  if(!currentUser || currentUser.id!==EXPECTED_UID || (currentUser.email||"").toLowerCase()!==EXPECTED_EMAIL) {
+    show("Session बदलली किंवा UID mismatch. RPC थांबवली.","error"); $("run").disabled=true; return;
+  }
+  $("run").disabled=true;
+  show("RPC चालू आहे… कृपया page बंद करू नका.","info");
+  try {
+    const {data,error}=await supabase.rpc("initialize_employee_profile",{p_full_name:"Swapnil B. Pansare"});
+    if(error) throw error;
+    show("RPC response:\n"+JSON.stringify(data,null,2)+"\n\nProfile initialization RPC पूर्ण झाली. Response मध्ये success आणि account_status तपासा.","success");
+  } catch(e) {
+    show("RPC ERROR:\n"+(e?.message||String(e))+"\n\nकोणताही error लपवलेला नाही. हा मजकूर audit साठी जतन करा.","error");
+  }
+});
+</script>
+</body>
+</html>
