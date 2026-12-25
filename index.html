@@ -123,7 +123,8 @@
         if (error) throw error;
         if (!data?.user) throw new Error("Authentication did not return a user.");
         passwordInput.value = "";
-        renderSession(data.user);\n        await updateOwnerResetVisibility(data.user);
+        renderSession(data.user);
+        await updateOwnerResetVisibility(data.user);
       } catch (err) {
         showStatus("लॉगिन झाले नाही. ईमेल आणि पासवर्ड तपासा किंवा Owner/Admin शी संपर्क करा.\nSign-in failed. Check your credentials or contact an Owner/Admin.", "error");
       } finally {
@@ -209,11 +210,13 @@
     });
 
     const { data: { session } } = await supabase.auth.getSession();
-    renderSession(session?.user || null);\n    await updateOwnerResetVisibility(session?.user || null);
+    renderSession(session?.user || null);
+    await updateOwnerResetVisibility(session?.user || null);
     supabase.auth.onAuthStateChange((event, session) => {
       // Keep the diagnostic result visible when Supabase reports SIGNED_OUT during verification.
       // Explicit user logout is still handled by the logout button above.
-      if (event !== "SIGNED_OUT") { renderSession(session?.user || null); updateOwnerResetVisibility(session?.user || null); }\n      else { ownerResetPanel.style.display = "none"; }
+      if (event !== "SIGNED_OUT") { renderSession(session?.user || null); updateOwnerResetVisibility(session?.user || null); }
+      else { ownerResetPanel.style.display = "none"; }
     });
   </script>
 </body>
