@@ -61,6 +61,8 @@
       <div id="signedStatus" class="status success" style="display:block">
         Supabase authentication session established. Application role and permission checks are not part of this login test page.
       </div>
+      <button id="verifySessionBtn" type="button">Session तपासा / Verify session</button>
+      <div id="verifyResult" class="status" role="status" aria-live="polite" style="display:none;margin-top:12px;padding:13px;border-radius:11px;font-size:14px;line-height:1.55;white-space:pre-wrap"></div>
       <button id="logoutBtn" class="secondary" type="button">लॉगआउट / Sign out</button>
       <p class="hint">ही पहिली authentication page आहे. Customer, quotation, store किंवा employee dashboard अजून जोडलेले नाहीत.</p>
     </section>
@@ -120,6 +122,36 @@
         showStatus("लॉगिन झाले नाही. ईमेल आणि पासवर्ड तपासा किंवा Owner/Admin शी संपर्क करा.\nSign-in failed. Check your credentials or contact an Owner/Admin.", "error");
       } finally {
         loginBtn.disabled = false;
+      }
+    });
+
+    // Diagnostic only: asks Supabase Auth to validate the current browser's session.
+    // It never displays or stores access/refresh tokens.
+    document.getElementById("verifySessionBtn").addEventListener("click", async () => {
+      const button = document.getElementById("verifySessionBtn");
+      const result = document.getElementById("verifyResult");
+      button.disabled = true;
+      result.style.display = "block";
+      result.style.background = "#eff6ff";
+      result.style.color = "#1e40af";
+      result.textContent = "Supabase कडून Session तपासत आहे… / Checking session with Supabase…";
+      try {
+        const { data, error } = await supabase.auth.getUser();
+        if (error || !data?.user) {
+          result.style.background = "#fef2f2";
+          result.style.color = "#991b1b";
+          result.textContent = "SESSION INVALID / UNVERIFIED\nSupabase could not validate this session. Please capture the result and do not share any tokens.\n" + (error?.status ? `HTTP ${error.status}` : "No authenticated user returned.");
+        } else {
+          result.style.background = "#ecfdf5";
+          result.style.color = "#065f46";
+          result.textContent = "SESSION VALID — Supabase getUser() succeeded (HTTP 200).\nVerified account: " + (data.user.email || "Authenticated user") + "\nThis confirms the current browser session is valid now; it does not by itself prove whether it predates the password reset.";
+        }
+      } catch (err) {
+        result.style.background = "#fef2f2";
+        result.style.color = "#991b1b";
+        result.textContent = "CHECK FAILED / NETWORK OR AUTH ERROR\n" + (err?.message || "Unknown error");
+      } finally {
+        button.disabled = false;
       }
     });
 
