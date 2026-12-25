@@ -36,7 +36,7 @@ async function run(){
   ]);
   $("results").textContent=r.map(x=>x.error?"ERROR · "+x.label+": "+x.error:(x.pass?"PASS":"REVIEW")+" · "+x.label+": "+x.count).join("\n");
   const pass=r.every(x=>!x.error&&x.pass);
-  show((pass?"PASS — ":"REVIEW — ")+"Company A: six tables checked (companies includes own + foreign checks), plus shared roles control. Read-only; no changes.","+(pass?"success":"error")+");
+  show((pass?"PASS — ":"REVIEW — ")+"Company A: six tables checked (companies includes own + foreign checks), plus shared roles control. Read-only; no changes.",pass?"success":"error");
  }catch(e){$("results").textContent="Stopped safely.";show("Diagnostic failed: "+(e?.message||String(e))+". No database changes attempted.","error");}
  finally{b.disabled=false}
 }
