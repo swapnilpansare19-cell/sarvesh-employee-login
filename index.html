@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="mr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>SARVESH Solar Industries | Employee Login</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, "Noto Sans Devanagari", sans-serif; color: #172033; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 22px; background: #f2f5fa; }
+    main { width: 100%; max-width: 460px; padding: 30px; border: 1px solid #e2e8f0; border-radius: 20px; background: #fff; box-shadow: 0 14px 40px rgba(20,35,60,.08); }
+    h1 { margin: 0 0 8px; font-size: 25px; letter-spacing: -.4px; }
+    .sub { margin: 0 0 25px; color: #64748b; line-height: 1.5; }
+    label { display: block; margin: 17px 0 8px; font-size: 14px; font-weight: 650; }
+    input { width: 100%; padding: 14px; border: 1px solid #cbd5e1; border-radius: 11px; font-size: 16px; }
+    input:focus { outline: 3px solid #dbeafe; border-color: #2563eb; }
+    button { width: 100%; margin-top: 20px; padding: 14px; border: 0; border-radius: 11px; background: #123b66; color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .55; cursor: wait; }
+    .secondary { background: #e8eef5; color: #17324f; }
+    #status { display: none; margin-top: 17px; padding: 13px; border-radius: 11px; font-size: 14px; line-height: 1.55; white-space: pre-wrap; }
+    #status.info { display: block; background: #eff6ff; color: #1e40af; }
+    #status.error { display: block; background: #fef2f2; color: #991b1b; }
+    #status.success { display: block; background: #ecfdf5; color: #065f46; }
+    .links { margin-top: 18px; text-align: center; font-size: 14px; }
+    a { color: #174b7a; text-decoration: none; }
+    .hint { margin: 20px 0 0; color: #64748b; font-size: 12px; line-height: 1.6; }
+    #signedIn { display: none; }
+    .email { overflow-wrap: anywhere; font-weight: 650; }
+  </style>
+</head>
+<body>
+  <main>
+    <section id="loginView">
+      <h1>SARVESH Solar Industries</h1>
+      <p class="sub">कर्मचारी लॉगिन · Employee Login</p>
+      <form id="loginForm">
+        <label for="email">ईमेल पत्ता / Email</label>
+        <input id="email" type="email" autocomplete="username" inputmode="email"
+               placeholder="name@example.com" required maxlength="254">
+        <label for="password">पासवर्ड / Password</label>
+        <input id="password" type="password" autocomplete="current-password"
+               placeholder="Enter your password" required>
+        <button id="loginBtn" type="submit">लॉगिन करा / Sign in</button>
+      </form>
+      <div id="status" role="status" aria-live="polite"></div>
+      <div class="links">
+        <a href="https://sarvesh-forgot-password.vercel.app/">पासवर्ड विसरलात? / Forgot password?</a>
+      </div>
+      <p class="hint">
+        फक्त अधिकृत SARVESH कर्मचारी खात्याने लॉगिन करा. तुमचा पासवर्ड कोणाशीही शेअर करू नका.
+        <br>Sign in only with an authorized SARVESH employee account. Never share your password.
+      </p>
+    </section>
+
+    <section id="signedIn">
+      <h1>SARVESH Solar Industries</h1>
+      <p class="sub">लॉगिन यशस्वी · Authentication successful</p>
+      <p>Signed in as:</p>
+      <p class="email" id="signedInEmail"></p>
+      <div id="signedStatus" class="status success" style="display:block">
+        Supabase authentication session established. Application role and permission checks are not part of this login test page.
+      </div>
+      <button id="logoutBtn" class="secondary" type="button">लॉगआउट / Sign out</button>
+      <p class="hint">ही पहिली authentication page आहे. Customer, quotation, store किंवा employee dashboard अजून जोडलेले नाहीत.</p>
+    </section>
+  </main>
+
+  <script type="module">
+    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+    const SUPABASE_URL = "https://sicctlobxuswekeiqjqi.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_PiPIwqS8woA4WVPHrNLhBQ_mtlopr6B";
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
+
+    const loginView = document.getElementById("loginView");
+    const signedInView = document.getElementById("signedIn");
+    const form = document.getElementById("loginForm");
+    const emailInput = document.getElementById("email");
+    const passwordInput = document.getElementById("password");
+    const loginBtn = document.getElementById("loginBtn");
+    const statusBox = document.getElementById("status");
+
+    function showStatus(message, type = "info") {
+      statusBox.textContent = message;
+      statusBox.className = type;
+    }
+
+    function renderSession(user) {
+      if (user) {
+        loginView.style.display = "none";
+        signedInView.style.display = "block";
+        document.getElementById("signedInEmail").textContent = user.email || "Authenticated user";
+      } else {
+        signedInView.style.display = "none";
+        loginView.style.display = "block";
+      }
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const email = emailInput.value.trim().toLowerCase();
+      const password = passwordInput.value;
+      if (!email || !password) {
+        showStatus("ईमेल आणि पासवर्ड भरा. / Enter email and password.", "error");
+        return;
+      }
+      loginBtn.disabled = true;
+      showStatus("लॉगिन तपासत आहे… / Signing in…");
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        if (!data?.user) throw new Error("Authentication did not return a user.");
+        passwordInput.value = "";
+        renderSession(data.user);
+      } catch (err) {
+        showStatus("लॉगिन झाले नाही. ईमेल आणि पासवर्ड तपासा किंवा Owner/Admin शी संपर्क करा.\nSign-in failed. Check your credentials or contact an Owner/Admin.", "error");
+      } finally {
+        loginBtn.disabled = false;
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        document.getElementById("signedStatus").textContent = "Sign out failed. Please retry.";
+        return;
+      }
+      renderSession(null);
+      showStatus("लॉगआउट झाले. / Signed out.", "success");
+    });
+
+    const { data: { session } } = await supabase.auth.getSession();
+    renderSession(session?.user || null);
+    supabase.auth.onAuthStateChange((_event, session) => renderSession(session?.user || null));
+  </script>
+</body>
+</html>
