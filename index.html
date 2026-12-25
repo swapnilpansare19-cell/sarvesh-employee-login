@@ -63,6 +63,12 @@
       </div>
       <button id="verifySessionBtn" type="button">Session तपासा / Verify session</button>
       <div id="verifyResult" class="status" role="status" aria-live="polite" style="display:none;margin-top:12px;padding:13px;border-radius:11px;font-size:14px;line-height:1.55;white-space:pre-wrap"></div>
+      <section id="ownerResetPanel" style="display:none;margin-top:20px;padding:16px;border:1px solid #dbe3ed;border-radius:13px">
+        <h2 style="font-size:17px;margin:0 0 8px">Owner Password Reset Test</h2>
+        <p style="font-size:13px;line-height:1.5;color:#475569">Company A employee: swapnilpansare19@gmail.com</p>
+        <button id="sendOwnerResetBtn" type="button">Send secure reset link to this employee</button>
+        <div id="ownerResetResult" role="status" aria-live="polite" style="display:none;margin-top:12px;padding:12px;border-radius:10px;font-size:13px;line-height:1.5;white-space:pre-wrap"></div>
+      </section>
       <button id="logoutBtn" class="secondary" type="button">लॉगआउट / Sign out</button>
       <p class="hint">ही पहिली authentication page आहे. Customer, quotation, store किंवा employee dashboard अजून जोडलेले नाहीत.</p>
     </section>
@@ -117,7 +123,7 @@
         if (error) throw error;
         if (!data?.user) throw new Error("Authentication did not return a user.");
         passwordInput.value = "";
-        renderSession(data.user);
+        renderSession(data.user);\n        await updateOwnerResetVisibility(data.user);
       } catch (err) {
         showStatus("लॉगिन झाले नाही. ईमेल आणि पासवर्ड तपासा किंवा Owner/Admin शी संपर्क करा.\nSign-in failed. Check your credentials or contact an Owner/Admin.", "error");
       } finally {
@@ -155,6 +161,43 @@
       }
     });
 
+    // One-time, explicitly clicked Company A Owner reset test. The Edge Function remains the authority.
+    const ownerResetPanel = document.getElementById("ownerResetPanel");
+    const sendOwnerResetBtn = document.getElementById("sendOwnerResetBtn");
+    const ownerResetResult = document.getElementById("ownerResetResult");
+    const COMPANY_A_ID = "b57acf95-fe8b-459f-97cc-6a02d7ff6965";
+    const TARGET_EMPLOYEE_ID = "b7b51af0-a2c2-4e99-95c1-60722756e792";
+    const AUTHORIZED_OWNER_EMAIL = "onkarwayase1012@gmail.com";
+
+    async function updateOwnerResetVisibility(user) {
+      ownerResetPanel.style.display = user?.email?.toLowerCase() === AUTHORIZED_OWNER_EMAIL ? "block" : "none";
+    }
+    sendOwnerResetBtn.addEventListener("click", async () => {
+      const confirmed = window.confirm("Send a secure password reset email to swapnilpansare19@gmail.com? This will create an Owner reset audit event.");
+      if (!confirmed) return;
+      sendOwnerResetBtn.disabled = true;
+      ownerResetResult.style.display = "block";
+      ownerResetResult.style.background = "#eff6ff";
+      ownerResetResult.style.color = "#1e40af";
+      ownerResetResult.textContent = "Submitting Owner reset request…";
+      try {
+        const { data, error } = await supabase.functions.invoke("owner-employee-password-reset", {
+          body: { company_id: COMPANY_A_ID, target_user_id: TARGET_EMPLOYEE_ID }
+        });
+        if (error) throw error;
+        if (!data?.requested) throw new Error(data?.error || "Reset request was not confirmed.");
+        ownerResetResult.style.background = "#ecfdf5";
+        ownerResetResult.style.color = "#065f46";
+        ownerResetResult.textContent = "RESET REQUEST ACCEPTED BY SUPABASE\nAudit event: " + data.audit_event_id + "\nSupabase accepted the email request. This does not prove inbox delivery. Check the employee mailbox.";
+      } catch (err) {
+        ownerResetResult.style.background = "#fef2f2";
+        ownerResetResult.style.color = "#991b1b";
+        ownerResetResult.textContent = "RESET REQUEST NOT CONFIRMED\n" + (err?.message || "Unknown error");
+      } finally {
+        sendOwnerResetBtn.disabled = false;
+      }
+    });
+
     document.getElementById("logoutBtn").addEventListener("click", async () => {
       const { error } = await supabase.auth.signOut();
       if (error) {
@@ -166,11 +209,11 @@
     });
 
     const { data: { session } } = await supabase.auth.getSession();
-    renderSession(session?.user || null);
+    renderSession(session?.user || null);\n    await updateOwnerResetVisibility(session?.user || null);
     supabase.auth.onAuthStateChange((event, session) => {
       // Keep the diagnostic result visible when Supabase reports SIGNED_OUT during verification.
       // Explicit user logout is still handled by the logout button above.
-      if (event !== "SIGNED_OUT") renderSession(session?.user || null);
+      if (event !== "SIGNED_OUT") { renderSession(session?.user || null); updateOwnerResetVisibility(session?.user || null); }\n      else { ownerResetPanel.style.display = "none"; }
     });
   </script>
 </body>
