@@ -167,7 +167,11 @@
 
     const { data: { session } } = await supabase.auth.getSession();
     renderSession(session?.user || null);
-    supabase.auth.onAuthStateChange((_event, session) => renderSession(session?.user || null));
+    supabase.auth.onAuthStateChange((event, session) => {
+      // Keep the diagnostic result visible when Supabase reports SIGNED_OUT during verification.
+      // Explicit user logout is still handled by the logout button above.
+      if (event !== "SIGNED_OUT") renderSession(session?.user || null);
+    });
   </script>
 </body>
 </html>
