@@ -26,7 +26,7 @@ check("employee_requests — foreign blocked",supabase.from("employee_requests")
 check("admin_activity_events — foreign blocked",supabase.from("admin_activity_events").select("id",{count:"exact",head:true}).eq("company_id",FOREIGN),n=>n===0),
 check("employee_account_lifecycle_events — foreign blocked",supabase.from("employee_account_lifecycle_events").select("id",{count:"exact",head:true}).eq("company_id",FOREIGN),n=>n===0),
 check("credential_reset_events — foreign blocked",supabase.from("credential_reset_events").select("id",{count:"exact",head:true}).eq("company_id",FOREIGN),n=>n===0),
-check("roles — shared catalog",supabase.from("roles").select("id",{count:"exact",head:true}),n=>n>=1)]);
+check("roles — shared catalog",supabase.from("roles").select("code",{count:"exact",head:true}),n=>n>=1)]);
 $("results").textContent=r.map(x=>x.error?"ERROR · "+x.label+": "+x.error:(x.pass?"PASS":"REVIEW")+" · "+x.label+": "+x.count).join("\n");
 const pass=r.every(x=>!x.error&&x.pass);show((pass?"PASS":"REVIEW")+" — Company B seven checks complete. SELECT-only; no data changed.",pass?"success":"error");
 }catch(e){$("results").textContent="Stopped safely";show("Diagnostic stopped: "+e.message,"error")}finally{b.disabled=false}}
