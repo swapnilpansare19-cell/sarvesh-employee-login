@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="mr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>SARVESH Solar Industries | UID Diagnostic</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, "Noto Sans Devanagari", sans-serif; color: #172033; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px; background: #f2f5fa; }
+    main { width: 100%; max-width: 520px; padding: 26px; border: 1px solid #e2e8f0; border-radius: 20px; background: #fff; box-shadow: 0 14px 40px rgba(20,35,60,.08); }
+    h1 { margin: 0 0 8px; font-size: 24px; }
+    .sub { margin: 0 0 22px; color: #64748b; line-height: 1.5; }
+    button { width: 100%; margin-top: 14px; padding: 14px; border: 0; border-radius: 11px; background: #123b66; color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; }
+    button.secondary { background: #e8eef5; color: #17324f; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .panel { margin-top: 16px; padding: 14px; border-radius: 11px; background: #eff6ff; color: #1e40af; line-height: 1.55; overflow-wrap: anywhere; }
+    .label { margin: 12px 0 4px; color: #64748b; font-size: 13px; }
+    .value { font-weight: 700; overflow-wrap: anywhere; user-select: text; }
+    .uid { padding: 12px; border: 1px solid #cbd5e1; border-radius: 9px; background: #f8fafc; font-family: ui-monospace, monospace; font-size: 14px; }
+    .success { background: #ecfdf5; color: #065f46; }
+    .error { background: #fef2f2; color: #991b1b; }
+    .hint { margin: 20px 0 0; color: #64748b; font-size: 12px; line-height: 1.6; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>SARVESH Solar Industries</h1>
+  <p class="sub">सध्याच्या Chrome login session चा UID तपासा · Current browser identity check</p>
+
+  <div id="status" class="panel">तपासणी सुरू आहे… / Checking existing browser session…</div>
+
+  <section id="details" hidden>
+    <p class="label">Authenticated email</p>
+    <div id="email" class="value"></div>
+    <p class="label">User ID (UID)</p>
+    <div id="uid" class="uid"></div>
+    <button id="copyBtn" type="button">UID Copy करा / Copy UID</button>
+  </section>
+
+  <button id="checkBtn" class="secondary" type="button">पुन्हा तपासा / Check again</button>
+
+  <p class="hint">
+    हा page फक्त सध्याचा Supabase session वाचतो आणि UID दाखवतो. तो login, logout, password reset किंवा database update करत नाही.
+    <br><strong>महत्त्वाचे:</strong> हा file मूळ Employee Login च्याच Vercel domain वर deploy करा. वेगळ्या domain वर किंवा फोनमध्ये थेट HTML file म्हणून उघडल्यास मूळ login session दिसणार नाही.
+    <br>Access token, refresh token किंवा password कोणालाही पाठवू नका.
+  </p>
+</main>
+
+<script type="module">
+  import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+  const SUPABASE_URL = "https://sicctlobxuswekeiqjqi.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_PiPIwqS8woA4WVPHrNLhBQ_mtlopr6B";
+
+  const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+  });
+
+  const statusBox = document.getElementById("status");
+  const details = document.getElementById("details");
+  const checkBtn = document.getElementById("checkBtn");
+
+  async function checkIdentity() {
+    checkBtn.disabled = true;
+    details.hidden = true;
+    statusBox.className = "panel";
+    statusBox.textContent = "Supabase कडून session तपासत आहे… / Validating current session…";
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!sessionData.session) {
+        statusBox.className = "panel error";
+        statusBox.textContent = "या Chrome domain वर active session सापडले नाही.\nNo session found for this exact website origin. Original Employee Login domain and this diagnostic page must match.";
+        return;
+      }
+
+      const { data, error } = await supabase.auth.getUser();
+      if (error || !data?.user) {
+        statusBox.className = "panel error";
+        statusBox.textContent = "Session Supabase कडून validate झाला नाही.\n" + (error?.status ? `HTTP ${error.status}` : "No authenticated user returned.") + "\nकृपया हा result screenshot करा. Logout करू नका.";
+        return;
+      }
+
+      document.getElementById("email").textContent = data.user.email || "(email unavailable)";
+      document.getElementById("uid").textContent = data.user.id;
+      details.hidden = false;
+      statusBox.className = "panel success";
+      statusBox.textContent = "SESSION VALID — Supabase getUser() successful (HTTP 200).\nखालील UID हा सध्याच्या Chrome session चा authenticated UID आहे.";
+    } catch (err) {
+      statusBox.className = "panel error";
+      statusBox.textContent = "तपासणी अयशस्वी / Check failed:\n" + (err?.message || "Network or authentication error");
+    } finally {
+      checkBtn.disabled = false;
+    }
+  }
+
+  document.getElementById("copyBtn").addEventListener("click", async () => {
+    const uid = document.getElementById("uid").textContent;
+    try {
+      await navigator.clipboard.writeText(uid);
+      statusBox.className = "panel success";
+      statusBox.textContent = "UID copy झाला. फक्त UID इथे पाठवा. कोणताही token पाठवू नका.";
+    } catch {
+      statusBox.className = "panel";
+      statusBox.textContent = "UID वर long-press करून Copy निवडा.";
+    }
+  });
+
+  checkBtn.addEventListener("click", checkIdentity);
+  await checkIdentity();
+</script>
+</body>
+</html>
